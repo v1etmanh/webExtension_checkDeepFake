@@ -18,10 +18,26 @@ chrome.runtime.onMessage.addListener(function(request, sender, sendResponse) {
       }
       return true;
     }
-  });
-  
-  // Function trích xuất frame
-  async function extractFrames(videoElement, options = {}) {
+});
+
+// Hàm helper để gửi message an toàn
+function safeSendMessage(message, callback) {
+  try {
+    chrome.runtime.sendMessage(message, function(response) {
+      if (chrome.runtime.lastError) {
+        // Popup có thể đã đóng, không làm gì cả
+        console.log('Popup không còn mở:', chrome.runtime.lastError.message);
+        return;
+      }
+      if (callback) callback(response);
+    });
+  } catch (error) {
+    console.log('Không thể gửi message:', error);
+  }
+}
+
+// Function trích xuất frame
+async function extractFrames(videoElement, options = {}) {
     // Thiết lập các tham số
     const frameCount = options.frameCount || 10;
     const quality = options.quality || 0.8;
@@ -48,9 +64,9 @@ chrome.runtime.onMessage.addListener(function(request, sender, sendResponse) {
     for (let i = 0; i < frameCount; i++) {
       const timePoint = i * interval;
       
-      // Cập nhật tiến trình
+      // Cập nhật tiến trình - dùng safeSendMessage
       const progressPercentage = Math.round((i / frameCount) * 100);
-      chrome.runtime.sendMessage({
+      safeSendMessage({
         action: "updateProgress",
         progress: progressPercentage
       });
@@ -81,9 +97,9 @@ chrome.runtime.onMessage.addListener(function(request, sender, sendResponse) {
     videoElement.currentTime = initialTime;
     if (!initialPaused) videoElement.play();
     
-    // Gửi kết quả về popup
-    chrome.runtime.sendMessage({
+    // Gửi kết quả về popup - dùng safeSendMessage
+    safeSendMessage({
       action: "showResults",
       frames: frames
     });
-  }
+}
